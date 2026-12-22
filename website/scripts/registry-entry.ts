@@ -10,6 +10,7 @@ import { optionalBackend } from '~/core/locality';
 import { FUNCTIONS, functionsOf } from '~/core/functions';
 import { TEMPLATES } from '~/workflows/templates';
 import { AUDIENCES, ROLE_REDIRECTS, groupName, inAudience, industriesOf, teamsOf } from '~/core/audiences';
+import { SECTORS } from '~/core/sectors';
 import { canBulk, toolCanBulk } from '~/core/bulk';
 import { LEGACY_IDS } from '~/core/legacyIds';
 import type { Entry } from '~/core/registry';
@@ -102,6 +103,9 @@ export const functions = () => FUNCTIONS.map(({ id, name, blurb, audience }) => 
 export const audienceList = () => AUDIENCES.map(({ kind, id, name, icon, pain }) => ({
   kind, id, name, icon, pain, screens: siteTools().filter((t) => inAudience(t, id)).length,
 }));
+
+/** The Marketplace's sectors (studio/src/core/sectors.ts) for /sectors/<id>/ and the /marketplace/ filter (sectors.json). */
+export const sectorList = () => SECTORS.map(({ id, name, description, icon, audience }) => ({ id, name, description, icon, kind: audience.kind }));
 
 /**
  * Everything the /teams/<id>/ and /industries/<id>/ pages show (audiences.json, server-only): the pain,

@@ -1,4 +1,5 @@
 import data from './tools.json';
+import { sectorOf } from './sectors';
 
 export interface ToolEntry {
   slug: string;
@@ -21,8 +22,8 @@ export interface ToolEntry {
 
 export interface AudienceSummary { kind: 'team' | 'industry'; id: string; name: string; icon: string; pain: string; screens: number }
 
-/** A team's page is /teams/<id>/, an industry's /industries/<id>/. */
-export const audiencePath = (a: { kind: string; id: string }) => `/${a.kind === 'team' ? 'teams' : 'industries'}/${a.id}/`;
+/** The page of a team or industry (its sector page when it is one of the sectors). */
+export { audiencePath } from './sectors';
 
 export interface ToolData {
   generated: string;
@@ -52,6 +53,8 @@ const rank = (slug: string) => { const i = FEATURED.indexOf(slug); return i < 0 
 export const TOOLS: ToolData = { ...raw, tools: [...raw.tools].sort((a, b) => rank(a.slug) - rank(b.slug)) };
 export const TEAMS = TOOLS.audiences.filter((a) => a.kind === 'team');
 export const INDUSTRIES = TOOLS.audiences.filter((a) => a.kind === 'industry');
+/** Industries that are not a sector: listed after the sectors on /sectors/, each with its own /industries/<id>/ page. */
+export const OTHER_INDUSTRIES = INDUSTRIES.filter((a) => !sectorOf(a));
 /** The count for headlines and descriptions: rounded down to the nearest 50, "850+", so it stays true as tools are added. */
 /** True once the data says which tools run in bulk (scripts/tools.mjs, after Bulk shipped). */
 export const HAS_BULK = TOOLS.tools.some((t) => t.bulk);

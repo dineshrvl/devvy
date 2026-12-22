@@ -20,6 +20,7 @@ const out = path.resolve(here, '../src/data/tools.json');
 const pagesOut = path.resolve(here, '../src/data/tool-pages.json');
 const audiencesOut = path.resolve(here, '../src/data/audiences.json');
 const redirectsOut = path.resolve(here, '../src/data/tool-redirects.json');
+const sectorsOut = path.resolve(here, '../src/data/sectors.json');
 
 const requireFromStudio = createRequire(path.join(studio, 'package.json'));
 const { build } = await import(pathToFileURL(requireFromStudio.resolve('vite')).href);
@@ -80,6 +81,10 @@ try {
   writeFileSync(audiencesOut, JSON.stringify(aud, null, 0) + '\n');
   const jobs = aud.audiences.flatMap((a) => a.jobs);
   console.log(`audiences.json: ${aud.audiences.length} teams and industries, ${jobs.length} jobs (${jobs.filter((j) => j.planned).length} planned)`);
+  // The Marketplace's sectors (studio/src/core/sectors.ts) for /sectors/<id>/ and the /marketplace/ filter.
+  const sectors = mod.sectorList();
+  writeFileSync(sectorsOut, JSON.stringify({ sectors }, null, 0) + '\n');
+  console.log(`sectors.json: ${sectors.length} sectors`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

@@ -2,8 +2,8 @@
  * Writes the prerendered pages into dist/ so the site works and indexes without JavaScript:
  *  - dist/index.html and dist/<page>/index.html: the hydrated pages (src/routes.ts; hydrated by src/main.tsx)
  *  - dist/sponsor/index.html, dist/tools/for/<role>/index.html: redirects for pages that moved (src/routes.ts
- *    REDIRECTS, and the old role pages, now team pages), and dist/_redirects with the same as real 301s for Cloudflare Pages
- *  - dist/teams/, dist/industries/ and a page per team and industry (studio/src/core/audiences.ts)
+ *    REDIRECTS, and the pages sector pages replaced), and dist/_redirects with the same as real 301s for Cloudflare Pages
+ *  - dist/teams/, dist/sectors/, a page per team, sector and other industry (studio/src/core/audiences.ts), dist/compare/
  *  - dist/tools/index.html, dist/tools/category/<id>/index.html, dist/tools/<slug>/index.html and
  *    dist/404.html: static pages with no app bundle (see docs/marketing/seo-tool-pages.md)
  *  - dist/sitemap.xml, dist/robots.txt, dist/llms.txt, dist/llms-full.txt (absolute URLs follow VITE_SITE_URL)
@@ -78,7 +78,7 @@ for (const c of checks()) {
 }
 const paths = new Set([...routes, ...pages.map((p) => p.path)]);
 for (const p of pages) {
-  for (const m of p.html.matchAll(/href="(\/(?:tools|teams|industries)\/[^"#?]*)"/g)) if (!paths.has(m[1])) problems.push(`${p.path}: link to missing page ${m[1]}`);
+  for (const m of p.html.matchAll(/href="(\/(?:tools|teams|industries|sectors|marketplace)\/[^"#?]*)"/g)) if (!paths.has(m[1])) problems.push(`${p.path}: link to missing page ${m[1]}`);
 }
 // Every moved page lands on a page that exists, and each team or industry page links to its jobs' tools.
 for (const r of allRedirects()) if (!paths.has(r.to.split('#')[0])) problems.push(`redirect ${r.from} goes to missing page ${r.to}`);
@@ -129,4 +129,4 @@ writeFileSync(path.join(dist, 'robots.txt'), [
 
 rmSync(path.join(root, 'dist-ssr'), { recursive: true, force: true });
 const count = (k) => pages.filter((p) => p.kind === k).length;
-console.log(`prerendered ${routes.length} pages (${routes.join(' ')}), ${count('tool')} tool pages (+${count('alias')} alias pages), ${count('category')} categories, ${count('audience')} team and industry pages (+${count('hub')} hubs), ${allRedirects().length} redirects, the tools index and 404.html; sitemap with ${urls.length} URLs; llms.txt and llms-full.txt (${Date.now() - started} ms)`);
+console.log(`prerendered ${routes.length} pages (${routes.join(' ')}), ${count('tool')} tool pages (+${count('alias')} alias pages), ${count('category')} categories, ${count('audience')} team, sector and industry pages (+${count('hub')} hubs), ${allRedirects().length} redirects, the tools index and 404.html; sitemap with ${urls.length} URLs; llms.txt and llms-full.txt (${Date.now() - started} ms)`);

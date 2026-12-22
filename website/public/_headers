@@ -53,6 +53,10 @@
 /marketplace/*
   Cache-Control: public, max-age=0, must-revalidate
 
+# A page per Marketplace sector (studio/src/core/sectors.ts).
+/sectors/*
+  Cache-Control: public, max-age=0, must-revalidate
+
 /marketplace/index.json
   Cache-Control: public, max-age=300
   Access-Control-Allow-Origin: *

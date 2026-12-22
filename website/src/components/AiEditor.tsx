@@ -229,12 +229,14 @@ export function AiHomeSection() {
     <Band id="ai" inner="py-14 sm:py-16">
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
         <div>
-          <SectionHead as="h2" eyebrow="AI in your editor" title={<>The AI in your editor can use Devvy’s <span className="text-accent">300 developer tools</span>.</>}>
+          <SectionHead as="h2" eyebrow="AI skills and MCP" title={<>The AI in your editor can use Devvy’s <span className="text-accent">300 developer tools</span>.</>}>
             Copilot agent mode in VS Code, Cursor, Windsurf, Antigravity, Claude Desktop and Claude Code can call Devvy to convert,
             format, mock and read files, on your own computer. Just ask in chat.
           </SectionHead>
           <div className="mt-6"><PromptList items={PROMPTS.slice(0, 3)} /></div>
-          <WhyTools className="mt-6" />
+          <p className="mt-5 text-sm leading-6 text-fg-muted">
+            Skills go with it: short instructions an assistant follows for a job, such as testing an API with Devvy. The app’s Skills screen lists them, free. <a href={`${SITE.github}/blob/main/docs/guide/skills.md`} className="font-medium text-accent hover:underline">About skills</a>
+          </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <a href="/ai/" className="btn-primary px-5">See how it works<ArrowRight size={15} /></a>
             <a href="/download/" className="btn-ghost px-5"><Puzzle size={15} />Get the extension</a>
@@ -354,7 +356,7 @@ export function AiPage() {
         <div className="pointer-events-none absolute bottom-[-260px] left-1/2 h-[420px] w-[900px] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" aria-hidden />
         <div className="relative mx-auto max-w-site px-5 py-16 text-center sm:px-8 sm:py-20">
           <h2 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Give your assistant a toolbox</h2>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-fg-muted">Free, open source, and everything runs on your own computer.</p>
+          <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-fg-muted">Free, and everything runs on your own computer.</p>
           <div className="mt-8"><InstallLinks center /></div>
           <p className="mt-4 flex items-center justify-center gap-3 text-xs text-fg-subtle">
             <a href="/download/" className="inline-flex items-center gap-1 hover:text-fg"><Globe size={12} />All downloads</a>

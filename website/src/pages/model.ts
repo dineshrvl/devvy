@@ -8,6 +8,7 @@ import audiencesData from '../data/audiences.json';
 import overridesData from '../../scripts/seo-overrides.json';
 import { TOOLS, type ToolEntry } from '../data/tools';
 import { SITE } from '../config';
+import { SECTORS_PATH } from '../data/sectors';
 import { whereText } from '../data/where';
 
 export interface HelpDoc {
@@ -46,7 +47,8 @@ export const audienceById = (kind: string, id: string) => AUDIENCES.find((a) => 
 /** Where the old /tools/for/<function>/ pages went (studio/src/core/audiences.ts ROLE_REDIRECTS). */
 export const ROLE_REDIRECTS = AUD.roleRedirects;
 export const oldRolePath = (fn: string) => `/tools/for/${fn}/`;
-export const hubPath = (kind: 'team' | 'industry') => (kind === 'team' ? '/teams/' : '/industries/');
+/** The page that lists the teams, or the sectors and industries. */
+export const hubPath = (kind: 'team' | 'industry') => (kind === 'team' ? '/teams/' : SECTORS_PATH);
 /** Is a screen in this team or industry? */
 export const inAudience = (slug: string, a: { kind: string; id: string }) => (a.kind === 'team' ? teamsOf(slug) : industriesOf(slug)).includes(a.id);
 export const appLink = (slug: string) => `${SITE.appUrl}/?tool=${encodeURIComponent(slug)}`;
@@ -127,7 +129,7 @@ function descriptionFor(t: ToolEntry, help: HelpDoc | null): string {
   if (!/[.!?…]$/.test(base)) base += '.';
   const tail = where(t);
   if ((base + tail).length <= 155) base += tail;
-  if (base.length < 120 && (base + ' Free and open source.').length <= 155) base += ' Free and open source.';
+  if (base.length < 120 && (base + ' Free, no signup.').length <= 155) base += ' Free, no signup.';
   return base;
 }
 

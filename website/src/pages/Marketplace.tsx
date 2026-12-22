@@ -9,11 +9,13 @@ import { ArrowRight, Check, Globe, Package, TriangleAlert, icons } from 'lucide-
 import { SITE } from '../config';
 import { TOOLS } from '../data/tools';
 import DATA from '../data/marketplace.json';
+import { SECTORS, sectorPath, type Sector } from '../data/sectors';
 import { Breadcrumbs, Layout } from './Layout';
 
 export interface Plugin {
   id: string; name: string; summary: string; description: string; version: string; released: string;
-  publisher: { name: string; github: string; url?: string }; license: string; categories: string[]; keywords: string[]; icon: string;
+  publisher: { name: string; github: string; url?: string }; license: string; categories: string[]; sectors: string[]; keywords: string[]; icon: string;
+  pricing: { model: string; product?: string };
   links: { homepage?: string; repository?: string; issues?: string };
   tools: { id: string; name: string; kind: string; description: string }[];
   skills: { id: string; name: string; description: string }[];
@@ -21,6 +23,13 @@ export interface Plugin {
   can: { level: string; text: string; detail: string }[];
 }
 export const PLUGINS = (DATA as unknown as { plugins: Plugin[] }).plugins;
+/** Packs in ../private that the site does not mention yet. Remove an id to announce its pack. */
+const UNANNOUNCED = new Set(['devvy/healthcare-pack']);
+/** Sector packs: Devvy's own plugins for one sector, not on sale yet (none in the open-source build of the site). */
+export const PACKS = ((DATA as unknown as { packs?: Plugin[] }).packs ?? []).filter((p) => !UNANNOUNCED.has(p.id));
+export const sectorRequest = (s: Pick<Sector, 'name'>) => `/request/?tool=${encodeURIComponent(`${s.name}: `)}`;
+export const packOf = (s: Pick<Sector, 'id'>) => PACKS.filter((p) => p.sectors.includes(s.id));
+export const pluginsOf = (s: Pick<Sector, 'id'>) => PLUGINS.filter((p) => p.sectors.includes(s.id));
 export const pluginPath = (p: Pick<Plugin, 'id'>) => `/marketplace/${p.id}/`;
 export const MARKETPLACE_APP_LINK = `${SITE.appUrl}/?tool=marketplace`;
 export const PUBLISH_GUIDE = `${SITE.github}/blob/main/docs/guide/publish-a-plugin.md`;
@@ -28,11 +37,11 @@ const SECURITY_DOC = `${SITE.github}/blob/main/docs/design/marketplace-security.
 const catName = (id: string) => TOOLS.categories.find((c) => c.id === id)?.name ?? id;
 const KIND: Record<string, string> = { script: 'Script', http: 'HTTP service', webapp: 'Web app' };
 
-function PluginIcon({ p, size = 40 }: { p: Plugin; size?: number }) {
+export function PluginIcon({ p, size = 40 }: { p: Plugin; size?: number }) {
   const I = (icons as Record<string, typeof Package>)[p.icon] ?? Package;
   return <span className="flex shrink-0 items-center justify-center rounded-lg border border-line bg-raised text-fg-muted" style={{ width: size, height: size }}><I size={Math.round(size * 0.5)} strokeWidth={1.7} /></span>;
 }
-const H2 = ({ children, id }: { children: ReactNode; id?: string }) => <h2 id={id} className="mt-12 text-xl font-semibold tracking-tight text-fg">{children}</h2>;
+export const H2 = ({ children, id }: { children: ReactNode; id?: string }) => <h2 id={id} className="mt-12 text-xl font-semibold tracking-tight text-fg">{children}</h2>;
 const Code = ({ children }: { children: string }) => <pre className="mt-3 overflow-auto rounded-lg border border-line bg-panel p-4 font-mono text-xs leading-5 text-fg scroll-thin">{children}</pre>;
 
 function Can({ p }: { p: Plugin }) {
@@ -48,13 +57,69 @@ function Can({ p }: { p: Plugin }) {
   );
 }
 
+const lucide = (name: string) => (icons as Record<string, typeof Package>)[name] ?? Package;
+
+/** A plugin's card, as listed on /marketplace/ and on a sector page. */
+export function PluginCard({ p }: { p: Plugin }) {
+  return (
+    <a href={pluginPath(p)} className="flex h-full flex-col gap-3 rounded-xl border border-line bg-panel p-4 hover:border-line-strong">
+      <span className="flex items-center gap-3">
+        <PluginIcon p={p} />
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold text-fg">{p.name}</span>
+          <span className="block truncate text-xs text-fg-subtle">by {p.publisher.name}</span>
+        </span>
+      </span>
+      <span className="text-sm leading-6 text-fg-muted">{p.summary}</span>
+      <span className="mt-auto text-xs text-fg-subtle">{p.tools.length} {p.tools.length === 1 ? 'tool' : 'tools'} · {p.categories.map(catName).join(', ')} · Free</span>
+    </a>
+  );
+}
+
+/** The sectors as chips. On /marketplace/ they filter the list in place (SECTOR_FILTER); elsewhere they are links. */
+export function SectorChips({ current, filter = false }: { current?: string; filter?: boolean }) {
+  const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs hover:border-line-strong ${on ? 'border-accent/50 bg-accent/10 text-fg' : 'border-line bg-panel text-fg-muted'}`;
+  return (
+    <ul className="flex flex-wrap gap-2" data-sector-chips={filter ? '' : undefined}>
+      {filter && <li><a href="/marketplace/" data-sector="" className={chip(!current)}>All sectors</a></li>}
+      {SECTORS.map((s) => {
+        const I = lucide(s.icon);
+        const n = pluginsOf(s).length + packOf(s).length;
+        return (
+          <li key={s.id}>
+            <a href={sectorPath(s)} data-sector={filter ? s.id : undefined} aria-current={s.id === current ? 'page' : undefined} className={chip(s.id === current)}>
+              <I size={13} className="text-accent" aria-hidden />{s.name}{n > 0 && <span className="font-mono text-[10px] text-fg-subtle">{n}</span>}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * /marketplace/ only (inline, under 1 kB): a sector chip shows that sector's plugins and its line
+ * (pack, landing page, request) without leaving the page. Without scripts a chip is a plain link
+ * to the sector's page. The choice is kept in the address (#sector=logistics).
+ */
+export const SECTOR_FILTER = `<script>(function(){
+var chips=document.querySelectorAll('[data-sector-chips] a[data-sector]');if(!chips.length)return;
+function show(id){
+document.querySelectorAll('[data-sectors]').forEach(function(li){li.hidden=!!id&&(' '+li.getAttribute('data-sectors')+' ').indexOf(' '+id+' ')<0});
+document.querySelectorAll('[data-sector-line]').forEach(function(el){el.hidden=el.getAttribute('data-sector-line')!==id});
+chips.forEach(function(a){var on=a.getAttribute('data-sector')===id;a.classList.toggle('border-accent/50',on);a.classList.toggle('bg-accent/10',on);a.classList.toggle('text-fg',on);a.classList.toggle('border-line',!on);a.classList.toggle('bg-panel',!on);a.classList.toggle('text-fg-muted',!on)});
+}
+chips.forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var id=a.getAttribute('data-sector');history.replaceState(null,'',id?'#sector='+id:location.pathname+location.search);show(id)})});
+var m=/^#sector=([a-z0-9-]+)$/.exec(location.hash);if(m)show(m[1]);
+})();</script>`;
+
 export function MarketplaceIndex() {
   return (
     <Layout>
       <Breadcrumbs items={[['Devvy Studio', '/'], ['Marketplace', undefined]]} />
       <h1 className="mt-6 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Marketplace</h1>
       <p className="mt-3 max-w-2xl text-base leading-7 text-fg-muted">
-        Plugins add tools to Devvy Studio. Anyone can publish one from their own GitHub repository, and every plugin here is free.
+        Plugins add tools to Devvy Studio. Anyone can publish one from their own GitHub repository, and every community plugin is free.
         Install them inside the app; an installed plugin’s tools work like the built-in ones.
       </p>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -62,23 +127,30 @@ export function MarketplaceIndex() {
         <a href="/marketplace/publish/" className="btn-ghost px-5 py-3 text-base">Publish a plugin</a>
       </div>
 
-      <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {PLUGINS.map((p) => (
-          <li key={p.id}>
-            <a href={pluginPath(p)} className="flex h-full flex-col gap-3 rounded-xl border border-line bg-panel p-4 hover:border-line-strong">
-              <span className="flex items-center gap-3">
-                <PluginIcon p={p} />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold text-fg">{p.name}</span>
-                  <span className="block truncate text-xs text-fg-subtle">by {p.publisher.name}</span>
-                </span>
-              </span>
-              <span className="text-sm leading-6 text-fg-muted">{p.summary}</span>
-              <span className="mt-auto text-xs text-fg-subtle">{p.tools.length} {p.tools.length === 1 ? 'tool' : 'tools'} · {p.categories.map(catName).join(', ')} · Free</span>
-            </a>
-          </li>
-        ))}
+      <h2 className="mt-10 text-sm font-semibold text-fg">By sector</h2>
+      <div className="mt-3"><SectorChips filter /></div>
+      {SECTORS.map((s) => {
+        const packs = packOf(s);
+        return (
+          <p key={s.id} data-sector-line={s.id} hidden className="mt-4 rounded-xl border border-line bg-panel px-4 py-3 text-sm leading-6 text-fg-muted">
+            <strong className="font-medium text-fg">{s.name}.</strong> {s.description}{' '}
+            {packs.map((p) => <span key={p.id}>Sector pack, coming soon: <a href={`${sectorPath(s)}#pack`} className="font-medium text-accent hover:underline">{p.name}</a>. </span>)}
+            <a href={sectorPath(s)} className="font-medium text-accent hover:underline">Everything for {s.name}</a>
+            {' · '}<a href={sectorRequest(s)} className="font-medium text-accent hover:underline">Request a tool for this sector</a>
+          </p>
+        );
+      })}
+
+      <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {PLUGINS.map((p) => <li key={p.id} data-sectors={p.sectors.join(' ')}><PluginCard p={p} /></li>)}
       </ul>
+
+      <H2 id="packs">Sector packs</H2>
+      <p className="mt-4 max-w-3xl text-sm leading-6 text-fg-muted">
+        A sector pack is a set of deeper tools for one sector, made by Devvy. Packs are coming soon and are not on sale yet. What is free in Devvy today stays free.{' '}
+        {PACKS.length > 0 && <>First: {PACKS.map((p, i) => <span key={p.id}>{i > 0 && ', '}<a href={`${sectorPath({ id: p.sectors[0] })}#pack`} className="font-medium text-accent hover:underline">{p.name}</a></span>)}. </>}
+        <a href="/sectors/" className="font-medium text-accent hover:underline">All sectors</a>
+      </p>
 
       <H2 id="safety">What is checked before a plugin is installed</H2>
       <ul className="mt-5 list-disc space-y-2 pl-5 text-sm leading-6 text-fg-muted marker:text-fg-subtle">
@@ -175,7 +247,7 @@ export function PublishPage() {
       <Breadcrumbs items={[['Devvy Studio', '/'], ['Marketplace', '/marketplace/'], ['Publish a plugin', undefined]]} />
       <article className="mx-auto max-w-3xl">
         <h1 className="mt-6 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">Publish a plugin</h1>
-        <p className="mt-3 text-base leading-7 text-fg-muted">Bring your own tool to everyone who uses Devvy Studio. No account and no fee: a plugin lives in your GitHub repository and is listed by a pull request. Plugins are free for now; paid plugins come later.</p>
+        <p className="mt-3 text-base leading-7 text-fg-muted">Bring your own tool to everyone who uses Devvy Studio. No account and no fee: a plugin lives in your GitHub repository and is listed by a pull request. Community plugins are free.</p>
         <ol className="mt-8 space-y-5">
           {steps.map(([title, body], i) => (
             <li key={title} className="flex gap-4">

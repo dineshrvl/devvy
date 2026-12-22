@@ -6,8 +6,8 @@ import { UpdatesForm } from './UpdatesForm';
 
 /** One row: what is not in the top menu, plus the few legal links. */
 const LINKS: [string, string][] = [
-  ['Marketplace', '/marketplace/'], ['Request a tool', '/request/'], ['Contact', '/contact/'], ['Report a bug', `${SITE.github}/issues`], ['Discord', SITE.discord], ['Contribute', '/contribute/'], ['Sponsor ❤️', '/contribute/#sponsor'],
-  ['Source on GitHub', SITE.github], ['Licensing', LICENSING.overview], ['Privacy', '/privacy.html'], ['Terms', '/terms.html'],
+  ['Sectors', '/sectors/'], ['Teams', '/teams/'], ['Marketplace', '/marketplace/'], ['Compare', '/compare/'], ['FAQ', '/faq/'], ['AI', '/ai/'], ['Enterprise', '/enterprise/'], ['Request a tool', '/request/'], ['Contact', '/contact/'], ['Report a bug', `${SITE.github}/issues`], ['Discord', SITE.discord], ['Contribute', '/contribute/'], ['Sponsor ❤️', '/contribute/#sponsor'],
+  ['Open-source core on GitHub', SITE.github], ['Licensing', LICENSING.overview], ['Privacy', '/privacy.html'], ['Terms', '/terms.html'],
 ];
 
 /** Compact footer, shared by the React pages and the static tool pages. */
@@ -31,7 +31,7 @@ export function Footer() {
       </Container>
       {/* the app's status bar */}
       <div className="flex h-7 items-center gap-4 border-t border-line bg-canvas px-4 font-mono text-[10px] text-fg-subtle">
-        <span>© {new Date().getFullYear()} Devvy Studio · open source (AGPL v3)</span>
+        <span>© {new Date().getFullYear()} Devvy Studio · built on an open-source core</span>
         <span className="ml-auto">{DOWNLOADS.version}</span>
         <ThemeButton />
       </div>

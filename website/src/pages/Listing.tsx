@@ -112,7 +112,7 @@ function TeamChips({ live }: { live?: boolean }) {
           <li key={f.id}><a href={audiencePath(f)} data-fn={f.id} title={f.pain} className={cls}>
             {f.name} <span className="font-mono text-[10px] text-fg-subtle">{f.screens}</span></a></li>
         ))}
-        <li><a href="/industries/" className={cls}>By industry →</a></li>
+        <li><a href="/sectors/" className={cls}>By sector →</a></li>
       </ul>
     </nav>
   );
@@ -154,7 +154,7 @@ export function ToolsIndex() {
       <Breadcrumbs items={[['Devvy Studio', '/'], ['Tools', undefined]]} />
       <h1 className="mt-6 text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{TOOLS_COUNT} free developer and document tools, and counting</h1>
       <p className="mt-5 max-w-3xl text-base leading-7 text-fg-muted">
-        JSON, regex, PDF, spreadsheets, images, audio and video, an API client and workflows: every tool in Devvy Studio, free and open source.
+        JSON, regex, PDF, spreadsheets, images, audio and video, an API client and workflows: every tool in Devvy Studio, free, on an open-source core.
         {' '}Most run entirely in your browser with nothing uploaded; the heavy ones run on your own machine in the desktop app or VS Code. Pick your team for a focused list, or a tool for its guide and open it in the app with one click.
       </p>
       <TeamChips live />

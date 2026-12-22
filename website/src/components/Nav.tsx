@@ -5,17 +5,19 @@ import { SITE } from '../config';
 import { Container, GithubMark, cn } from './ui';
 import { SolutionsMenu } from './Solutions';
 
-/** The site's pages, in the bar and the mobile menu. `menu`: in the mobile menu only (the bar has the search box, the footer the rest). */
-export const NAV_LINKS: { href: string; label: string; menu?: boolean }[] = [
+/** The site's pages, in the bar and the mobile menu. `menu`: in the mobile menu only (the footer has them too). `wide`: in the bar from 1280 px. */
+export const NAV_LINKS: { href: string; label: string; menu?: boolean; wide?: boolean }[] = [
+  { href: '/sectors/', label: 'Sectors', menu: true },
   { href: '/teams/', label: 'Teams', menu: true },
-  { href: '/industries/', label: 'Industries', menu: true },
-  { href: '/ai/', label: 'AI' },
-  { href: '/features/', label: 'Features' },
+  { href: '/marketplace/', label: 'Marketplace' },
   { href: '/tools/', label: 'Tools' },
-  { href: '/contribute/', label: 'Contribute' },
+  { href: '/features/', label: 'Features' },
+  { href: '/ai/', label: 'AI', menu: true },
+  { href: '/compare/', label: 'Compare', wide: true },
   { href: '/download/', label: 'Download' },
-  { href: '/enterprise/', label: 'Enterprise' },
-  { href: '/faq/', label: 'FAQ' },
+  { href: '/enterprise/', label: 'Enterprise', wide: true },
+  { href: '/faq/', label: 'FAQ', menu: true },
+  { href: '/contribute/', label: 'Contribute', menu: true },
   { href: '/request/', label: 'Request a tool', menu: true },
   { href: '/contact/', label: 'Contact', menu: true },
 ];
@@ -36,7 +38,8 @@ export function ThemeButton() {
   );
 }
 
-export function Logo() {
+/** `compact`: the mark alone on small screens, where the static pages' bar has links beside it. */
+export function Logo({ compact }: { compact?: boolean }) {
   return (
     <a href="/" aria-label="Devvy Studio home" className="flex items-center gap-2 text-[13px] font-semibold tracking-tight text-fg">
       <svg width={22} height={22} viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -45,7 +48,7 @@ export function Logo() {
         <path d="M12.05 5.7v11.6" stroke="#fff" strokeWidth="2.3" strokeLinecap="round" />
         <path d="M15.5 17.6l3.1-11.2" stroke="#22D3EE" strokeWidth="2.3" strokeLinecap="round" />
       </svg>
-      <span className="whitespace-nowrap font-mono text-[14px] font-bold tracking-tight">devvy<span className="text-fg-subtle">/</span>studio</span>
+      <span className={cn('whitespace-nowrap font-mono text-[14px] font-bold tracking-tight', compact && 'hidden sm:inline')}>devvy<span className="text-fg-subtle">/</span>studio</span>
     </a>
   );
 }
@@ -65,7 +68,7 @@ export function SearchBox() {
   }, []);
   return (
     <form action="/tools/" method="get" role="search"
-      className="mx-auto hidden h-7 w-full max-w-[300px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors focus-within:border-accent/60 hover:border-line-strong lg:flex">
+      className="mx-auto hidden h-7 w-full max-w-[300px] items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-xs text-fg-subtle transition-colors focus-within:border-accent/60 hover:border-line-strong xl:flex">
       <Search size={13} className="shrink-0" />
       <input ref={input} type="search" name="q" aria-label="Search tools" placeholder="Search tools"
         className="h-full min-w-0 flex-1 bg-transparent text-fg placeholder:text-fg-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden" />
@@ -82,25 +85,24 @@ export function Nav({ current }: { current?: string }) {
     <header className="sticky top-0 z-50 border-b border-line bg-canvas/90 backdrop-blur-md">
       <Container className="flex h-11 items-center gap-4">
         <Logo />
-        <nav className="hidden items-center md:flex" aria-label="Main">
+        <nav className="hidden items-center lg:flex" aria-label="Main">
           <SolutionsMenu current={current} />
           {NAV_LINKS.filter((l) => !l.menu).map((l) => (
             <a key={l.href} href={l.href} aria-current={on(l.href) ? 'page' : undefined}
-              className={cn('whitespace-nowrap rounded px-2.5 py-1 text-xs', on(l.href) ? 'bg-raised font-medium text-accent' : 'text-fg-muted hover:bg-raised hover:text-fg')}>{l.label}</a>
+              className={cn('whitespace-nowrap rounded px-2.5 py-1 text-xs', l.wide && 'hidden xl:inline', on(l.href) ? 'bg-raised font-medium text-accent' : 'text-fg-muted hover:bg-raised hover:text-fg')}>{l.label}</a>
           ))}
         </nav>
         <SearchBox />
-        <div className="ml-auto flex items-center gap-1 lg:ml-0">
-          <a href="/request/" data-track="request-nav" title="Need a tool we don’t have? Ask, and we build it free" className="hidden h-7 items-center whitespace-nowrap rounded px-2.5 text-xs font-medium text-accent hover:bg-raised lg:inline-flex">Request a tool</a>
+        <div className="ml-auto flex items-center gap-1 xl:ml-0">
           <a href={SITE.github} aria-label="Source code on GitHub" className="hidden h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg sm:flex"><GithubMark size={17} /></a>
           <ThemeButton />
           <a href={SITE.appUrl} className="btn-primary ml-2 hidden h-7 whitespace-nowrap px-3 py-0 text-xs sm:inline-flex">Open the app</a>
-          <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover md:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className="flex h-9 w-9 items-center justify-center rounded-lg text-fg-muted hover:bg-hover lg:hidden" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </Container>
-      <div className={cn('border-t border-line bg-canvas md:hidden', !open && 'hidden')}>
+      <div className={cn('border-t border-line bg-canvas lg:hidden', !open && 'hidden')}>
         <Container className="flex flex-col py-3">
           {NAV_LINKS.map((l) => <a key={l.href} href={l.href} aria-current={on(l.href) ? 'page' : undefined} className={cn('py-2.5 text-sm', on(l.href) ? 'font-medium text-accent' : 'text-fg-muted')}>{l.label}</a>)}
           <a href={SITE.appUrl} className="btn-primary mt-2">Open the app, no signup</a>

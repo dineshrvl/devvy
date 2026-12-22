@@ -41,15 +41,15 @@ const FEATURES: Feature[] = [
     mock: <OfficeMock />,
   },
   {
-    id: 'api', eyebrow: 'API client', title: 'A full API client, not a toy',
-    body: 'REST, GraphQL, gRPC, WebSocket and SSE in one collection. Environments and {{variables}}, auth from Bearer to OAuth 2.0 with PKCE and AWS Signature v4, pre-request and test scripts with Postman’s pm API, and a collection runner with data files and JUnit or HTML reports. Import Postman and Insomnia exports, OpenAPI, Swagger, HAR or curl; export back to Postman or OpenAPI.',
+    id: 'api', eyebrow: 'API client', title: 'An API client you can move to in one import',
+    body: 'REST, GraphQL, gRPC, WebSocket and SSE in one collection. Environments and {{variables}}, auth from Bearer to OAuth 2.0 with PKCE and AWS Signature v4, pre-request and test scripts with Postman’s pm API, and a collection runner with data files and JUnit or HTML reports. Import Postman and Insomnia exports, OpenAPI, Swagger, HAR or curl; export back to Postman or OpenAPI. In the desktop app and VS Code, keep a collection as plain YAML files in your Git repository.',
     steps: ['Import a Postman collection, an Insomnia export or an OpenAPI file, or paste a curl command.', 'Choose an environment so {{baseUrl}} and tokens fill in.', 'Send, inspect the response and add tests; run the whole collection in one go.'],
     mock: <ApiMock />, hint: 'Switch between protocols.',
   },
   {
-    id: 'workflows', eyebrow: 'Workflows', title: 'Automate with APIs, code and AI',
-    body: `Connect steps on a canvas: call several APIs at once, reshape the data with JavaScript, Python or a shell command, ask an AI model to summarise it, check servers over SSH, and use any of the ${TOOLS_COUNT} tools in between. Run it by hand, or schedule it on your computer or a server.`,
-    steps: ['Start from a template (several APIs, API to Python to CSV, AI summary, SSH health check) or an empty canvas.', 'Add steps and connect outputs to inputs. Keep API keys and passwords in secret variables.', 'Press Run and watch each step. Save it, then run it again or put it on a schedule.'],
+    id: 'workflows', eyebrow: 'Workflows', title: 'Chain APIs, code and tools into a workflow',
+    body: `Connect steps on a canvas: call several APIs at once, reshape the data with JavaScript, Python or a shell command, check servers over SSH, and use any of the ${TOOLS_COUNT} tools in between. Run it by hand, or schedule it on your computer or a server. AI steps are part of Enterprise.`,
+    steps: ['Start from a template (several APIs, API to Python to CSV, SSH health check) or an empty canvas.', 'Add steps and connect outputs to inputs. Keep API keys and passwords in secret variables.', 'Press Run and watch each step. Save it, then run it again or put it on a schedule.'],
     mock: <WorkflowMock />, hint: 'Switch between example workflows.',
   },
   {
@@ -60,7 +60,7 @@ const FEATURES: Feature[] = [
   },
   {
     id: 'own-tools', label: 'Your own tools', eyebrow: 'Bring your own tools', title: 'Bring your own tools, in any stack',
-    body: <>Python, Java, Go, Node, .NET, a command-line program or a container: describe the tool in one devvy-tool.json and it gets the same tabs, search, inputs and outputs as the built-in tools. A form is drawn for you, or bring your own web app; it runs sandboxed and reaches its backend only through Devvy. Programs run on your computer, after you trust them, with time and memory limits and only the secrets they declare. Templates, a CLI and a CI workflow are open source; adding tools in the app is free, and company tool catalogs are part of Enterprise.</>,
+    body: <>Python, Java, Go, Node, .NET, a command-line program or a container: describe the tool in one devvy-tool.json and it gets the same tabs, search, inputs and outputs as the built-in tools. A form is drawn for you, or bring your own web app; it runs sandboxed and reaches its backend only through Devvy. Programs run on your computer, after you trust them, with time and memory limits and only the secrets they declare. Adding tools is free.</>,
     steps: ['Start from a template (Python, Java, Node, Go, a command, a form or a web app) or add devvy-tool.json to a tool you have.', 'Tool Builder → Add a tool: from its folder, a zip, a Git URL or the manifest. Review what it runs, trust it, and run its tests in the live test panel.', 'Or publish it from its repository’s CI to your company’s catalog, and everyone subscribed gets it and its updates.'],
     mock: <OwnToolMock />, hint: 'The manifest of the Python template.',
   },
@@ -89,7 +89,7 @@ function OwnToolMock() {
 const PILLARS = [
   { icon: Lock, title: 'Private by default', body: 'Most tools run on your device. Files are never uploaded unless a tool says so.' },
   { icon: WifiOff, title: 'Works offline', body: 'The desktop app and extension work with no connection; besides update checks, the only optional network use is anonymous usage counts, off unless you turn them on. In the web app an open tab keeps working offline; reloading it needs a connection.' },
-  { icon: HardDrive, title: 'Heavy tools on your machine', body: 'Video and audio, OCR, Office to PDF and background removal run on your own computer, in every plan.' },
+  { icon: HardDrive, title: 'Heavy tools on your machine', body: 'Video and audio, OCR, Office to PDF and background removal run on your own computer, free.' },
   { icon: Keyboard, title: 'Search, not menus', body: 'Type “merge pdf”, “camel case” or “emi” and land on the right tool with the right mode.' },
   { icon: Layers, title: 'One consistent workbench', body: 'Tabs, favourites, recent, collections and {{variables}}, with copy and download on every result.' },
   { icon: Share2, title: 'Share and reuse', body: 'Send a link that opens a tool, export your own tools and workflows as files, and copy share links for cloud files.' },
@@ -177,7 +177,7 @@ function PrivacyPanel() {
           Cloud tools talk directly to the service you connect. No account needed, no ads, no selling data.
         </p>
         <p className="mt-3 text-[15px] leading-7 text-fg-muted">
-          In the desktop app and VS Code everything runs on your machine, in every plan: it needs no Devvy server. Your files and data never leave it; the only optional network use is anonymous daily usage counts, off unless you turn them on, and the apps check for updates. In the web app a few tools send a file to Devvy’s server, which processes it and does not keep it; each tool says so where you drop the file and in its help. You can check it in your browser’s network panel.
+          In the desktop app and VS Code everything runs on your machine: it needs no Devvy server. Your files and data never leave it; the only optional network use is anonymous daily usage counts, off unless you turn them on, and the apps check for updates. In the web app a few tools send a file to Devvy’s server, which processes it and does not keep it; each tool says so where you drop the file and in its help. You can check it in your browser’s network panel.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <a href="/privacy.html" className="btn-ghost h-9 py-0 text-xs">Privacy policy</a>
@@ -268,7 +268,7 @@ export function Features() {
         <Container className="flex flex-col items-center justify-between gap-4 py-10 text-center sm:flex-row sm:text-left">
           <div>
             <div className="text-lg font-semibold text-fg">Try any of it now, free</div>
-            <p className="mt-1 text-sm text-fg-muted">No account and no install. Every tool is free, unlimited, for life.</p>
+            <p className="mt-1 text-sm text-fg-muted">No account and no install. Every built-in tool is free, with no usage cap.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <a href={SITE.appUrl} className="btn-primary px-5">Open the app<ArrowRight size={15} /></a>

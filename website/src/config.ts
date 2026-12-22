@@ -66,7 +66,7 @@ export const DOWNLOADS = {
 };
 
 /**
- * The VS Code extensions: the open-source edition of Devvy, each with its own Marketplace and Open VSX
+ * The VS Code extensions, open source, each with its own Marketplace and Open VSX
  * page and its source folder in the repository. Every VS Code / Open VSX link on the site points here.
  */
 export const OPEN_SOURCE_EXTENSIONS = [
@@ -127,30 +127,6 @@ export const ENTERPRISE_CONTACT = '/enterprise/#talk';
 /** The one line that sums up "Request a tool", used across the site. */
 export const REQUEST_PITCH = "Need a tool we don't have? Ask, and we build it free.";
 
-/** What is free, for everyone (docs/plans.md): everything. Shown on the home page. */
-export const FREE_FEATURES = [
-  'Every tool, unlimited, the heavy ones included',
-  'SheetVue, PDF Studio, API client, Workflows',
-  'Batch and automation: whole folders, watch folders, schedules',
-  'Tool builder: your own scripts, HTTP service tools and web apps',
-  'MCP server: Claude and other AI assistants run your tools',
-  'Split view, pinned tabs and tab sets, sync across your devices',
-  'Request a tool: we build it free',
-  'Desktop app, VS Code, JetBrains and web app; no sign-up',
-];
-
-/** Enterprise, on request: the only paid offering, with no public price. */
-export const ENTERPRISE_FEATURES = [
-  'AI tool authoring',
-  'AI steps in workflows',
-  'Custom tools built for your company',
-  'Private tool distribution to your people',
-  'Team workspaces',
-  'SSO, SCIM and audit log',
-  'White-label: your name, logo and domain',
-  'Priority support',
-];
-
 /** Ways to contribute (the /contribute/ page). */
 const GH = SITE.github;
 export const CONTRIBUTE = {
@@ -167,7 +143,7 @@ export const CONTRIBUTE = {
   toolDocs: `${GH}/tree/main/docs/tools`,
   ideas: `${GH}/discussions/categories/ideas`,
   rate: `${DOWNLOADS.extension.marketplace}&ssr=false#review-details`,
-  shareX: `https://x.com/intent/post?text=${encodeURIComponent('Devvy Studio: hundreds of free, open-source tools for every team, in the browser, on the desktop and in VS Code.')}&url=${encodeURIComponent(SITE.url + '/')}`,
+  shareX: `https://x.com/intent/post?text=${encodeURIComponent('Devvy Studio: an API client and hundreds of free tools around it, in the browser, on the desktop and in VS Code.')}&url=${encodeURIComponent(SITE.url + '/')}`,
   shareLinkedIn: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(SITE.url + '/')}`,
 };
 

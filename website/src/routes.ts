@@ -13,13 +13,13 @@ export const ROUTES: Route[] = [
     description: 'The AI in your editor can use Devvy’s 300 developer tools over MCP: convert and format data, Office to PDF, images, mock APIs. Local, keyed, free.' },
   { id: 'features', path: '/features/', name: 'Features',
     title: 'Features: API client, workflows, your own tools, PDF and spreadsheets | Devvy Studio',
-    description: 'A full API client for REST, GraphQL, gRPC, WebSocket and SSE; no-code workflows; your own tools in any stack; a real spreadsheet, PDF Studio and Office conversion. All private.' },
+    description: 'API client for REST, GraphQL, gRPC, WebSocket and SSE, collections in Git, workflows, your own tools, a spreadsheet, PDF Studio and Office conversion.' },
   { id: 'contribute', path: '/contribute/', name: 'Contribute',
     title: 'Contribute to Devvy Studio: code, tool requests, translations and sponsoring',
-    description: 'Devvy Studio is free and open source. Request a tool, report a bug, send code, build and share tools, improve the docs, or sponsor the project. Enterprise on request.' },
+    description: 'Devvy Studio is free, on an open-source core. Request a tool, report a bug, send code, build and share tools, improve the docs, or sponsor the project. Enterprise on request.' },
   { id: 'download', path: '/download/', name: 'Download',
     title: 'Download Devvy Studio: the API client and toolkit for Windows and Linux',
-    description: 'Free desktop app for Windows and Linux (macOS coming soon): an API client plus every tool around it, offline, no account. Open-source VS Code extensions: Devvy Studio and Dmeter.' },
+    description: 'Free desktop app for Windows and Linux: an API client plus every tool around it, offline, no account. Also open-source VS Code extensions.' },
   { id: 'enterprise', path: '/enterprise/', name: 'Enterprise',
     title: 'Enterprise: your company’s tool platform | Devvy Studio',
     description: 'Custom tools shipped privately, an org tool library with review and governance, MCP for AI assistants, SSO and self-hosting. One yearly quote by company size.' },
@@ -60,7 +60,7 @@ var h=location.hash.slice(1);if(!h)return;var q=location.search,i=h.indexOf('?')
 if(i>=0){q=q?q+'&'+h.slice(i+1):'?'+h.slice(i+1);h=h.slice(0,i)}
 var t=/^tool=([\\w-]+)$/.exec(h);if(t){location.replace('/tools/'+t[1]+'/');return}
 var f=['features','workflows','sheetvue','cloud','pdf','api','vscode','office','workspace','privacy','documents'];
-var m={pricing:'/contribute/',compare:'/contribute/',contribute:'/contribute/',download:'/download/',contact:'/contact/',enterprise:'/enterprise/',sponsor:'/contribute/#sponsor',coffee:'/contribute/#sponsor',supporters:'/contribute/#supporters',faq:'/faq/',tools:'/tools/',request:'/request/'};
+var m={pricing:'/contribute/',compare:'/compare/',sectors:'/sectors/',marketplace:'/marketplace/',contribute:'/contribute/',download:'/download/',contact:'/contact/',enterprise:'/enterprise/',sponsor:'/contribute/#sponsor',coffee:'/contribute/#sponsor',supporters:'/contribute/#supporters',faq:'/faq/',tools:'/tools/',request:'/request/'};
 var to=m[h]||(f.indexOf(h)>=0?'/features/'+(h==='features'?'':'#'+h):null);if(!to)return;
 var j=to.indexOf('#');location.replace(j<0?to+q:to.slice(0,j)+q+to.slice(j));
 })();</script>`;
