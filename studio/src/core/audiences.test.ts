@@ -106,7 +106,9 @@ describe('old role pages', () => {
   it('the staging server redirects each one too', () => {
     const caddy = readFileSync(resolve(__dirname, '../../../deploy/staging/Caddyfile'), 'utf8');
     for (const [fn, to] of Object.entries(ROLE_REDIRECTS)) {
-      expect(caddy, fn).toContain(`redir /tools/for/${fn}/ ${to} permanent`);
+      // A team page that became a sector page redirects as well: then the old address goes straight to the final page.
+      const moved = caddy.split('\n').map((l) => l.trim().split(/\s+/)).find((w) => w[0] === 'redir' && w[1] === to)?.[2];
+      expect(caddy, fn).toContain(`redir /tools/for/${fn}/ ${moved ?? to} permanent`);
     }
   });
 });
